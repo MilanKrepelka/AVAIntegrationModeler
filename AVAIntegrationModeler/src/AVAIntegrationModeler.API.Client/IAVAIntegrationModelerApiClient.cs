@@ -2,6 +2,7 @@
 using AVAIntegrationModeler.Contracts;
 using AVAIntegrationModeler.Contracts.Dashboard;
 using AVAIntegrationModeler.Contracts.DataModels;
+using AVAIntegrationModeler.Contracts.DeploymentReviews;
 using AVAIntegrationModeler.Contracts.Deployments;
 using AVAIntegrationModeler.Contracts.DTO;
 using AVAIntegrationModeler.Contracts.Scenarios;
@@ -227,6 +228,35 @@ public interface IAVAIntegrationModelerApiClient
   /// Nahraje DataModely a záznamy nasazení do AVAPlace přes CreateMetadataVersion + ImportDataModel + ImportUnifiedData.
   /// </summary>
   Task<Result<UploadDeploymentToAvaPlaceResult>> UploadDeploymentToAvaPlace(string deploymentCode, CancellationToken cancellationToken);
+  /// <summary>
+  /// Ručně změní stav nasazení.
+  /// </summary>
+  Task<Result<DeploymentDTO>> ChangeDeploymentStatus(string deploymentCode, ChangeDeploymentStatusDTO change, CancellationToken cancellationToken);
+
+  /// <summary>
+  /// Vrátí historii změn stavu nasazení (od nejnovější). Prázdný seznam, pokud nasazení neexistuje.
+  /// </summary>
+  Task<List<DeploymentStatusChangeDTO>> GetDeploymentStatusHistory(string deploymentCode, CancellationToken cancellationToken);
+  /// <summary>
+  /// Vrátí všechna kola zhodnocení nasazení (od nejnovějšího). Prázdný seznam, pokud nasazení neexistuje.
+  /// </summary>
+  Task<List<DeploymentReviewDTO>> GetDeploymentReviews(string deploymentCode, CancellationToken cancellationToken);
+
+  /// <summary>
+  /// Vrátí poslední kolo zhodnocení nasazení, nebo null, pokud zhodnocení neexistuje.
+  /// </summary>
+  Task<DeploymentReviewDTO?> GetLatestDeploymentReview(string deploymentCode, CancellationToken cancellationToken);
+
+  /// <summary>
+  /// Založí nové kolo zhodnocení nasazení.
+  /// </summary>
+  Task<Result<DeploymentReviewDTO>> CreateDeploymentReview(string deploymentCode, DeploymentReviewDTO review, CancellationToken cancellationToken);
+
+  /// <summary>
+  /// Změní stav nálezu zhodnocení nasazení.
+  /// </summary>
+  Task<Result<DeploymentReviewFindingDTO>> UpdateDeploymentReviewFinding(
+    string deploymentCode, Guid reviewId, Guid findingId, UpdateDeploymentReviewFindingDTO update, CancellationToken cancellationToken);
 
   /// <summary>
   /// Exportuje markdown dokumentaci nasazení jako ZIP archív.

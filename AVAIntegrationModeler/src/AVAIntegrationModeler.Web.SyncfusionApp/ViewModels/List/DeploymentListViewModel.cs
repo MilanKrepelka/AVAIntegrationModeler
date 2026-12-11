@@ -39,4 +39,31 @@ public class DeploymentListViewModel
   /// Textová reprezentace ID pro vyhledávání v gridu.
   /// </summary>
   public string IdText => Id.ToString();
+
+  /// <summary>Verdikt posledního zhodnocení (null = nezhodnoceno).</summary>
+  public Contracts.DeploymentReviews.ReviewVerdict? LatestReviewVerdict { get; init; }
+
+  /// <summary>Počet otevřených nálezů posledního zhodnocení.</summary>
+  public int? LatestReviewOpenFindings { get; init; }
+
+  /// <summary>Číslo kola posledního zhodnocení.</summary>
+  public int? LatestReviewRound { get; init; }
+
+  /// <summary>Okamžik posledního zhodnocení (UTC).</summary>
+  public DateTime? LatestReviewAtUtc { get; init; }
+
+  /// <summary>Souhrnný text zhodnocení pro sloupec gridu (filtrovatelný a řaditelný).</summary>
+  public string ReviewText => DeploymentReviewDisplay.SummaryText(LatestReviewVerdict, LatestReviewOpenFindings, LatestReviewRound);
+
+  /// <summary>Stav nasazení.</summary>
+  public Contracts.Deployments.DeploymentStatus Status { get; init; }
+
+  /// <summary>Okamžik poslední změny stavu (UTC).</summary>
+  public DateTime? StatusChangedAtUtc { get; init; }
+
+  /// <summary>Text stavu pro sloupec gridu (filtrovatelný a řaditelný).</summary>
+  public string StatusText => DeploymentStatusDisplay.StatusText(Status);
+
+  /// <summary>Kdo je ve stavu na tahu (prázdné u konečných stavů).</summary>
+  public string WaitingOn => DeploymentStatusDisplay.WaitingOn(Status) ?? string.Empty;
 }

@@ -22,7 +22,13 @@ public static class DeploymentMapper
       Name = dto.Name,
       DataModelCount = dto.DataModelIds.Count,
       LastSaveDateTime = dto.LastSaveDateTime,
-      LastDeploymentDateTime = dto.LastDeploymentDateTime
+      LastDeploymentDateTime = dto.LastDeploymentDateTime,
+      LatestReviewVerdict = dto.LatestReviewVerdict,
+      LatestReviewOpenFindings = dto.LatestReviewOpenFindings,
+      LatestReviewRound = dto.LatestReviewRound,
+      LatestReviewAtUtc = dto.LatestReviewAtUtc,
+      Status = dto.Status,
+      StatusChangedAtUtc = dto.StatusChangedAtUtc
     };
   }
 }

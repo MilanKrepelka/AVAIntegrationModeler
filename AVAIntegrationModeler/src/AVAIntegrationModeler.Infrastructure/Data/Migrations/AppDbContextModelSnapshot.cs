@@ -315,6 +315,16 @@ namespace AVAIntegrationModeler.Infrastructure.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("HandedOver");
+
+                    b.Property<DateTime?>("StatusChangedAtUtc")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Ticket")
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
@@ -350,6 +360,156 @@ namespace AVAIntegrationModeler.Infrastructure.Data.Migrations
                     b.HasIndex("DeploymentId");
 
                     b.ToTable("DeploymentDataModels", (string)null);
+                });
+
+            modelBuilder.Entity("AVAIntegrationModeler.Domain.DeploymentAggregate.DeploymentStatusChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ChangedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ChangedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("DeploymentId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FromStatus")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsAutomatic")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastSavedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ToStatus")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeploymentId", "ChangedAtUtc");
+
+                    b.ToTable("DeploymentStatusChanges", (string)null);
+                });
+
+            modelBuilder.Entity("AVAIntegrationModeler.Domain.DeploymentReviewAggregate.DeploymentReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Author")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("DeploymentId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastSavedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Round")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Summary")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Verdict")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeploymentId", "Round")
+                        .IsUnique();
+
+                    b.ToTable("DeploymentReviews", (string)null);
+                });
+
+            modelBuilder.Entity("AVAIntegrationModeler.Domain.DeploymentReviewAggregate.DeploymentReviewFinding", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FieldName")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastSavedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ModelCode")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ModelId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ResolutionNote")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ReviewId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RuleCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Severity")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("StatusChangedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Suggestion")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReviewId");
+
+                    b.ToTable("DeploymentReviewFindings", (string)null);
                 });
 
             modelBuilder.Entity("AVAIntegrationModeler.Domain.FeatureAggregate.Feature", b =>
@@ -530,6 +690,33 @@ namespace AVAIntegrationModeler.Infrastructure.Data.Migrations
                     b.HasOne("AVAIntegrationModeler.Domain.DeploymentAggregate.Deployment", null)
                         .WithMany("DataModels")
                         .HasForeignKey("DeploymentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AVAIntegrationModeler.Domain.DeploymentAggregate.DeploymentStatusChange", b =>
+                {
+                    b.HasOne("AVAIntegrationModeler.Domain.DeploymentAggregate.Deployment", null)
+                        .WithMany()
+                        .HasForeignKey("DeploymentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AVAIntegrationModeler.Domain.DeploymentReviewAggregate.DeploymentReview", b =>
+                {
+                    b.HasOne("AVAIntegrationModeler.Domain.DeploymentAggregate.Deployment", null)
+                        .WithMany()
+                        .HasForeignKey("DeploymentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AVAIntegrationModeler.Domain.DeploymentReviewAggregate.DeploymentReviewFinding", b =>
+                {
+                    b.HasOne("AVAIntegrationModeler.Domain.DeploymentReviewAggregate.DeploymentReview", null)
+                        .WithMany("Findings")
+                        .HasForeignKey("ReviewId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -819,6 +1006,11 @@ namespace AVAIntegrationModeler.Infrastructure.Data.Migrations
             modelBuilder.Entity("AVAIntegrationModeler.Domain.DeploymentAggregate.Deployment", b =>
                 {
                     b.Navigation("DataModels");
+                });
+
+            modelBuilder.Entity("AVAIntegrationModeler.Domain.DeploymentReviewAggregate.DeploymentReview", b =>
+                {
+                    b.Navigation("Findings");
                 });
 #pragma warning restore 612, 618
         }

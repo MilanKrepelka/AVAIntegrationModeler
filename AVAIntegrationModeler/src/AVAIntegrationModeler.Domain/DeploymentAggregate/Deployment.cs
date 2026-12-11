@@ -1,3 +1,5 @@
+using AVAIntegrationModeler.Contracts.Deployments;
+
 namespace AVAIntegrationModeler.Domain.DeploymentAggregate;
 
 /// <summary>
@@ -50,6 +52,36 @@ public class Deployment : DomainEntityBase<Guid>, IAggregateRoot
   /// Datum a čas posledního nasazení do AVAPlace (UTC). Nastavuje se při skutečném nasazení.
   /// </summary>
   public DateTime? LastDeploymentDateTime { get; private set; }
+
+  /// <summary>
+  /// Stav nasazení v postupu vývoje. Nové nasazení začíná ve stavu <see cref="DeploymentStatus.HandedOver"/>.
+  /// </summary>
+  public DeploymentStatus Status { get; private set; } = DeploymentStatus.HandedOver;
+
+  /// <summary>
+  /// Okamžik poslední změny stavu (UTC).
+  /// </summary>
+  public DateTime? StatusChangedAtUtc { get; private set; }
+
+  /// <summary>
+  /// Změní stav nasazení. Povolena je změna z libovolného stavu do libovolného jiného (ruční změny).
+  /// </summary>
+  /// <param name="newStatus">Nový stav.</param>
+  /// <param name="changedAtUtc">Okamžik změny (UTC).</param>
+  /// <returns>Záznam o změně, nebo null, pokud nasazení už v daném stavu je.</returns>
+  public DeploymentStatusChange? ChangeStatus(
+    DeploymentStatus newStatus, DateTime changedAtUtc, string changedBy, string? note, bool isAutomatic)
+  {
+    Guard.Against.EnumOutOfRange(newStatus, nameof(newStatus));
+    Guard.Against.Default(changedAtUtc, nameof(changedAtUtc));
+    if (newStatus == Status)
+      return null;
+
+    var change = new DeploymentStatusChange(Guid.NewGuid(), Id, Status, newStatus, changedAtUtc, changedBy, note, isAutomatic);
+    Status = newStatus;
+    StatusChangedAtUtc = changedAtUtc;
+    return change;
+  }
 
   private readonly List<DeploymentDataModel> _dataModels = new();
 

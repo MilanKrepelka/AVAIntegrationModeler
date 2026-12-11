@@ -8,6 +8,7 @@ using AVAIntegrationModeler.Contracts.DTO;
 using AVAIntegrationModeler.AVAPlace.Options;
 using AVAIntegrationModeler.UseCases.DataModelRecords.Export;
 using AVAIntegrationModeler.UseCases.Deployments.Export;
+using AVAIntegrationModeler.UseCases.Deployments.Status;
 using Microsoft.Extensions.Options;
 
 namespace AVAIntegrationModeler.API.Deployments;
@@ -96,6 +97,21 @@ public class UploadDeploymentToAvaPlaceEndpoint(
         }
       });
 
+    // Úspěšné nahrání do alpha = dokumentace jde ke schválení analytikovi.
+    if (importErrors.Count == 0)
+    {
+      try
+      {
+        await _mediator.Send(new ChangeDeploymentStatusCommand(
+          req.DeploymentCode, DeploymentStatus.DocumentationReview,
+          $"Nahráno do AVAPlace alpha (verze {versionCode}).", "Modeler",
+          IsAutomatic: true, AllowedFrom: DeploymentStatusWorkflow.UploadToAvaPlaceFrom), ct);
+      }
+      catch (Exception ex)
+      {
+        Logger.LogWarning(ex, "Stav nasazení {Code} se po nahrání do AVAPlace nepodařilo změnit.", req.DeploymentCode);
+      }
+    }
     await SendAsync(
       new UploadDeploymentToAvaPlaceResult
       {

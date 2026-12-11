@@ -36,6 +36,15 @@ public class DeploymentConfiguration : IEntityTypeConfiguration<Deployment>
     builder.Property(e => e.LastDeploymentDateTime)
       .IsRequired(false);
 
+    builder.Property(e => e.Status)
+      .IsRequired()
+      .HasConversion<string>()
+      .HasMaxLength(50)
+      .HasDefaultValue(AVAIntegrationModeler.Contracts.Deployments.DeploymentStatus.HandedOver);
+
+    builder.Property(e => e.StatusChangedAtUtc)
+      .IsRequired(false);
+
     builder.HasIndex(e => e.Code).IsUnique();
 
     builder.HasMany(e => e.DataModels)

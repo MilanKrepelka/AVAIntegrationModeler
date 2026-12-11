@@ -7,6 +7,7 @@ using Ardalis.Result;
 using AVAIntegrationModeler.Contracts;
 using AVAIntegrationModeler.Contracts.Dashboard;
 using AVAIntegrationModeler.Contracts.DataModels;
+using AVAIntegrationModeler.Contracts.DeploymentReviews;
 using AVAIntegrationModeler.Contracts.Deployments;
 using AVAIntegrationModeler.Contracts.DTO;
 using AVAIntegrationModeler.Contracts.Scenarios;
@@ -864,6 +865,99 @@ public class AVAIntegrationModelerApiClient : IAVAIntegrationModelerApiClient
     return result is not null ? result : Result.Error("Server nevrátil platnou odpověď.");
   }
 
+  /// <inheritdoc/>
+  public async Task<Result<DeploymentDTO>> ChangeDeploymentStatus(string deploymentCode, ChangeDeploymentStatusDTO change, CancellationToken cancellationToken)
+  {
+    if (change is null)
+      return Result<DeploymentDTO>.Invalid(new ValidationError(nameof(change), "Změna stavu nesmí být null."));
+    _logger.LogDebug($"{nameof(ChangeDeploymentStatus)} starting. deploymentCode={deploymentCode}, status={change.Status}");
+    var response = await _httpClient.PutAsJsonAsync(
+      $"deployments/{Uri.EscapeDataString(deploymentCode)}/status",
+      new { change.Status, change.Note, change.ChangedBy },
+      cancellationToken);
+    return await ReadReviewResultAsync<DeploymentDTO>(response, cancellationToken);
+  }
+
+  /// <inheritdoc/>
+  public async Task<List<DeploymentStatusChangeDTO>> GetDeploymentStatusHistory(string deploymentCode, CancellationToken cancellationToken)
+  {
+    _logger.LogDebug($"{nameof(GetDeploymentStatusHistory)} starting. deploymentCode={deploymentCode}");
+    var response = await _httpClient.GetAsync($"deployments/{Uri.EscapeDataString(deploymentCode)}/status-history", cancellationToken);
+    if (response.StatusCode == HttpStatusCode.NotFound)
+      return [];
+    response.EnsureSuccessStatusCode();
+    var json = await response.Content.ReadAsStringAsync(cancellationToken);
+    return JsonConvert.DeserializeObject<DeploymentStatusHistoryResponse>(json)?.Changes ?? [];
+  }
+  /// <inheritdoc/>
+  public async Task<List<DeploymentReviewDTO>> GetDeploymentReviews(string deploymentCode, CancellationToken cancellationToken)
+  {
+    _logger.LogDebug($"{nameof(GetDeploymentReviews)} starting. deploymentCode={deploymentCode}");
+    var response = await _httpClient.GetAsync($"deployments/{Uri.EscapeDataString(deploymentCode)}/reviews", cancellationToken);
+    if (response.StatusCode == HttpStatusCode.NotFound)
+      return [];
+    response.EnsureSuccessStatusCode();
+    var json = await response.Content.ReadAsStringAsync(cancellationToken);
+    return JsonConvert.DeserializeObject<DeploymentReviewListResponse>(json)?.Reviews ?? [];
+  }
+
+  /// <inheritdoc/>
+  public async Task<DeploymentReviewDTO?> GetLatestDeploymentReview(string deploymentCode, CancellationToken cancellationToken)
+  {
+    _logger.LogDebug($"{nameof(GetLatestDeploymentReview)} starting. deploymentCode={deploymentCode}");
+    var response = await _httpClient.GetAsync($"deployments/{Uri.EscapeDataString(deploymentCode)}/reviews/latest", cancellationToken);
+    if (response.StatusCode == HttpStatusCode.NotFound)
+      return null;
+    response.EnsureSuccessStatusCode();
+    var json = await response.Content.ReadAsStringAsync(cancellationToken);
+    return JsonConvert.DeserializeObject<DeploymentReviewDTO>(json);
+  }
+
+  /// <inheritdoc/>
+  public async Task<Result<DeploymentReviewDTO>> CreateDeploymentReview(string deploymentCode, DeploymentReviewDTO review, CancellationToken cancellationToken)
+  {
+    if (review is null)
+      return Result<DeploymentReviewDTO>.Invalid(new ValidationError(nameof(review), "Zhodnocení nesmí být null."));
+    _logger.LogDebug($"{nameof(CreateDeploymentReview)} starting. deploymentCode={deploymentCode}");
+    var response = await _httpClient.PostAsJsonAsync(
+      $"deployments/{Uri.EscapeDataString(deploymentCode)}/reviews",
+      new { Review = review },
+      cancellationToken);
+    return await ReadReviewResultAsync<DeploymentReviewDTO>(response, cancellationToken);
+  }
+
+  /// <inheritdoc/>
+  public async Task<Result<DeploymentReviewFindingDTO>> UpdateDeploymentReviewFinding(
+    string deploymentCode, Guid reviewId, Guid findingId, UpdateDeploymentReviewFindingDTO update, CancellationToken cancellationToken)
+  {
+    if (update is null)
+      return Result<DeploymentReviewFindingDTO>.Invalid(new ValidationError(nameof(update), "Změna nesmí být null."));
+    _logger.LogDebug($"{nameof(UpdateDeploymentReviewFinding)} starting. deploymentCode={deploymentCode}, findingId={findingId}");
+    var response = await _httpClient.PutAsJsonAsync(
+      $"deployments/{Uri.EscapeDataString(deploymentCode)}/reviews/{reviewId}/findings/{findingId}",
+      new { update.Status, update.ResolutionNote },
+      cancellationToken);
+    return await ReadReviewResultAsync<DeploymentReviewFindingDTO>(response, cancellationToken);
+  }
+
+  /// <summary>
+  /// Převede HTTP odpověď endpointů zhodnocení na <see cref="Result{T}"/>.
+  /// </summary>
+  private static async Task<Result<T>> ReadReviewResultAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
+  {
+    var body = await response.Content.ReadAsStringAsync(cancellationToken);
+    if (response.IsSuccessStatusCode)
+    {
+      var value = JsonConvert.DeserializeObject<T>(body);
+      return value is null ? Result<T>.Error("Server nevrátil platnou odpověď.") : Result<T>.Success(value);
+    }
+    return response.StatusCode switch
+    {
+      HttpStatusCode.NotFound => Result<T>.NotFound(),
+      HttpStatusCode.BadRequest => Result<T>.Invalid(new ValidationError("Review", body)),
+      _ => Result<T>.Error($"{(int)response.StatusCode} {response.ReasonPhrase} — {body}")
+    };
+  }
   /// <inheritdoc/>
   public async Task<DataModelComparisonDTO?> GetDataModelChanges(Guid dataModelId, CancellationToken cancellationToken)
   {

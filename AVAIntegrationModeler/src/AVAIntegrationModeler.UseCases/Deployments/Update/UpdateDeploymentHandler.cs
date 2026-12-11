@@ -75,7 +75,9 @@ public class UpdateDeploymentHandler(
       Description = request.Deployment.Description,
       DataModelIds = requestedIds.ToList(),
       LastSaveDateTime = existing.LastSaveDateTime,
-      LastDeploymentDateTime = existing.LastDeploymentDateTime
+      LastDeploymentDateTime = existing.LastDeploymentDateTime,
+      Status = existing.Status,
+      StatusChangedAtUtc = existing.StatusChangedAtUtc
     };
 
     await repository.SyncDataModelsAndSaveAsync(existing, toDelete, toAdd, cancellationToken);
