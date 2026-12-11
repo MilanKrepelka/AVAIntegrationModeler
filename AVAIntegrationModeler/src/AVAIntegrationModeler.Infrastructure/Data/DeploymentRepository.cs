@@ -72,4 +72,39 @@ public class DeploymentRepository : EfRepository<Deployment>, IDeploymentReposit
       throw;
     }
   }
+
+  /// <inheritdoc />
+  public async Task ChangeStatusAndSaveAsync(Deployment deployment, DeploymentStatusChange change, CancellationToken ct = default)
+  {
+    await using var tx = await _dbContext.Database.BeginTransactionAsync(ct);
+    try
+    {
+      // Stav se zapisuje přes SQL (stejně jako ostatní skaláry v SyncDataModelsAndSaveAsync).
+      await _dbContext.Set<Deployment>()
+        .Where(d => d.Id == deployment.Id)
+        .ExecuteUpdateAsync(s => s
+          .SetProperty(d => d.Status, deployment.Status)
+          .SetProperty(d => d.StatusChangedAtUtc, deployment.StatusChangedAtUtc), ct);
+
+      // Nasazení se přes change tracker neukládá (jeho skaláry už zapsal SQL) – jinak by SaveChanges
+      // mohl přepsat hodnoty uložené dřív přes ExecuteUpdate (např. LastDeploymentDateTime).
+      // Pozor: samotné přepnutí Modified → Unchanged vrací v EF Core hodnoty v paměti na původní,
+      // proto se aktuální hodnoty nejdřív převezmou jako původní (stav v paměti zůstane nový).
+      var entry = _dbContext.Entry(deployment);
+      if (entry.State != EntityState.Detached)
+      {
+        entry.OriginalValues.SetValues(entry.CurrentValues);
+        entry.State = EntityState.Unchanged;
+      }
+
+      _dbContext.Set<DeploymentStatusChange>().Add(change);
+      await _dbContext.SaveChangesAsync(ct);
+      await tx.CommitAsync(ct);
+    }
+    catch
+    {
+      await tx.RollbackAsync(ct);
+      throw;
+    }
+  }
 }

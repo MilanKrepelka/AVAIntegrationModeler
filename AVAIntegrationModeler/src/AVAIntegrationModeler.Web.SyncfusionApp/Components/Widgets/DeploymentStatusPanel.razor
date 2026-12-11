@@ -1,0 +1,79 @@
+@using AVAIntegrationModeler.Contracts.Deployments
+@using AVAIntegrationModeler.Web.SyncfusionApp.ViewModels
+@using Syncfusion.Blazor.Buttons
+
+<div class="card deployment-status" style="margin-top:16px">
+    <div class="card-body" style="padding:.75rem 1rem">
+        @if (_loading && _status is null)
+        {
+            <div class="text-muted" style="font-size:.875rem">Načítám stav…</div>
+        }
+        else if (_error is not null && _status is null)
+        {
+            <div class="alert alert-danger" style="padding:.4rem .8rem; font-size:.875rem; margin:0">@_error</div>
+        }
+        else if (_status is { } status)
+        {
+            <div class="d-flex align-items-center gap-3 flex-wrap">
+                <strong>Stav nasazení:</strong>
+                <span class="badge @DeploymentStatusDisplay.BadgeCss(status)" style="font-size:.95rem">@DeploymentStatusDisplay.StatusText(status)</span>
+                @if (DeploymentStatusDisplay.WaitingOn(status) is { } role)
+                {
+                    <span style="font-size:.875rem">čeká na: <strong>@role</strong></span>
+                }
+                @if (_statusChangedAtUtc is { } at)
+                {
+                    <span class="text-muted" style="font-size:.8rem">od @at.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span>
+                }
+
+                <div class="d-flex align-items-center gap-2 flex-wrap" style="margin-left:auto; font-size:.875rem">
+                    <select class="form-select form-select-sm" style="width:auto" @bind="_selectedStatus" title="Nový stav">
+                        @foreach (var s in DeploymentStatusDisplay.Ordered)
+                        {
+                            <option value="@s">@DeploymentStatusDisplay.StatusText(s)</option>
+                        }
+                    </select>
+                    <input class="form-control form-control-sm" style="width:260px" placeholder="Poznámka (volitelná)" @bind="_note" @bind:event="oninput" />
+                    <SfButton CssClass="e-small e-primary" Type="Button" Disabled="@(_saving || _selectedStatus == status)" OnClick="ChangeStatusAsync">Změnit stav</SfButton>
+                    <SfButton CssClass="e-small e-outline" Type="Button" OnClick="ToggleHistory">@(_showHistory ? "Skrýt historii" : $"Historie ({_history.Count})")</SfButton>
+                </div>
+            </div>
+
+            @if (_message is not null)
+            {
+                <div class="alert @(_success ? "alert-success" : "alert-danger")" style="padding:.4rem .8rem; font-size:.875rem; margin:8px 0 0 0">@_message</div>
+            }
+
+            @if (_showHistory)
+            {
+                @if (_history.Count == 0)
+                {
+                    <div class="text-muted" style="font-size:.875rem; margin-top:8px">Stav se zatím neměnil.</div>
+                }
+                else
+                {
+                    <table class="table table-sm" style="font-size:.85rem; margin:8px 0 0 0">
+                        <thead class="table-light">
+                            <tr><th>Kdy</th><th>Změna</th><th>Kdo</th><th>Poznámka</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var h in _history)
+                            {
+                                <tr>
+                                    <td style="white-space:nowrap">@h.ChangedAtUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                                    <td style="white-space:nowrap">
+                                        <span class="badge @DeploymentStatusDisplay.BadgeCss(h.FromStatus)">@DeploymentStatusDisplay.StatusText(h.FromStatus)</span>
+                                        →
+                                        <span class="badge @DeploymentStatusDisplay.BadgeCss(h.ToStatus)">@DeploymentStatusDisplay.StatusText(h.ToStatus)</span>
+                                    </td>
+                                    <td style="white-space:nowrap">@h.ChangedBy <span class="text-muted">(@(h.IsAutomatic ? "automaticky" : "ručně"))</span></td>
+                                    <td>@h.Note</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            }
+        }
+    </div>
+</div>

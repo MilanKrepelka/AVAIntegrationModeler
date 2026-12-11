@@ -85,6 +85,29 @@ Agregát `DeploymentReview` (`Domain/DeploymentReviewAggregate`) je výsledek je
 - API (vše `AllowAnonymous`): `POST /Deployments/{code}/reviews` (tělo `{ "review": { … } }`), `GET /Deployments/{code}/reviews`, `GET /Deployments/{code}/reviews/latest` (404 bez zhodnocení), `PUT /Deployments/{code}/reviews/{reviewId}/findings/{findingId}` (tělo `{ "status", "resolutionNote" }`).
 - UI: sloupec „Zhodnocení“ v přehledu `/deployments`, widget `DeploymentReviewPanel` na `DeploymentEdit` (výběr kola, filtry, Vyřešeno / Zamítnout / Znovu otevřít) a verdikt v kroku 2 průvodce vývojem.
 
+### Stav nasazení (DeploymentStatus)
+
+`Deployment.Status` (`Contracts.Deployments.DeploymentStatus`, v DB jako text, výchozí `HandedOver`) a `StatusChangedAtUtc`. Každá změna se zapisuje do historie `DeploymentStatusChange` (tabulka `DeploymentStatusChanges`: z → do, kdy, kdo, poznámka, `IsAutomatic`; kaskádové mazání s nasazením).
+
+| Stav | Text v UI | Čeká na |
+|---|---|---|
+| `HandedOver` | Předáno ke kontrole | programátor |
+| `ChangesRequested` | K opravě | analytik |
+| `DocumentationReview` | Dokumentace ke schválení | analytik |
+| `ApprovedByAnalyst` | Schváleno analytikem | programátor |
+| `WithArchitect` | U architekta | architekt |
+| `Deployed` | Nasazeno | – |
+| `Cancelled` | Zrušeno | – |
+
+- **Ruční změna** je povolená z libovolného stavu do libovolného (`PUT /Deployments/{code}/status`, tělo `{ "status", "note", "changedBy" }` → `DeploymentDTO`; panel `DeploymentStatusPanel` na `DeploymentEdit`). Stav `Deployed` se nastavuje jen ručně.
+- **Automatické přechody** (`UseCases/Deployments/Status/DeploymentStatusWorkflow` – jen z vyjmenovaných stavů, jinak se stav nemění):
+  - zhodnocení s verdiktem K opravě → `ChangesRequested` (z `HandedOver`, `DocumentationReview`, `ApprovedByAnalyst`),
+  - úspěšné nahrání do AVAPlace bez chyb → `DocumentationReview` (z `HandedOver`, `ChangesRequested`),
+  - Ukončit vývoj → `WithArchitect` (ze všech kromě `WithArchitect`, `Deployed`, `Cancelled`).
+- Historie: `GET /Deployments/{code}/status-history` (od nejnovější, 404 pro neznámé nasazení).
+- Migrace `AddDeploymentStatus` nastaví existujícím nasazením s vyplněným `LastDeploymentDateTime` stav `Deployed`.
+- **Pozor v `DeploymentRepository`:** přepnutí entity z `Modified` na `Unchanged` v EF Core vrací hodnoty v paměti na původní. `ChangeStatusAndSaveAsync` proto nejdřív volá `OriginalValues.SetValues(CurrentValues)`. `SyncDataModelsAndSaveAsync` to nedělá, a proto handlery staví DTO před jeho voláním.
+
 **Pozor na testy s databází:** `AppDbContext(options, dispatcher)` nevolá `base(options)`, takže předané options ignoruje a `OnConfiguring` vždy otevře soubor `app.db` v pracovní složce (i u `UseInMemoryDatabase`). Izolovaný test proto potřebuje odvozený kontext s přepsaným `OnConfiguring` (vzor `DeploymentReviewPersistenceTests`).
 
 ### Enum Datasource

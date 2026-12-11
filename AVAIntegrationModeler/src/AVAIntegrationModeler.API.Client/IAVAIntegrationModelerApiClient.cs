@@ -229,6 +229,15 @@ public interface IAVAIntegrationModelerApiClient
   /// </summary>
   Task<Result<UploadDeploymentToAvaPlaceResult>> UploadDeploymentToAvaPlace(string deploymentCode, CancellationToken cancellationToken);
   /// <summary>
+  /// Ručně změní stav nasazení.
+  /// </summary>
+  Task<Result<DeploymentDTO>> ChangeDeploymentStatus(string deploymentCode, ChangeDeploymentStatusDTO change, CancellationToken cancellationToken);
+
+  /// <summary>
+  /// Vrátí historii změn stavu nasazení (od nejnovější). Prázdný seznam, pokud nasazení neexistuje.
+  /// </summary>
+  Task<List<DeploymentStatusChangeDTO>> GetDeploymentStatusHistory(string deploymentCode, CancellationToken cancellationToken);
+  /// <summary>
   /// Vrátí všechna kola zhodnocení nasazení (od nejnovějšího). Prázdný seznam, pokud nasazení neexistuje.
   /// </summary>
   Task<List<DeploymentReviewDTO>> GetDeploymentReviews(string deploymentCode, CancellationToken cancellationToken);

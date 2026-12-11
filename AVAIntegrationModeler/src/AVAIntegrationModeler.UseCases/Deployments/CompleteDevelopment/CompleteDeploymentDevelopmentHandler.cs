@@ -2,6 +2,8 @@ using AVAIntegrationModeler.Contracts;
 using AVAIntegrationModeler.Contracts.DTO;
 using AVAIntegrationModeler.Domain.DeploymentAggregate.Specifications;
 using AVAIntegrationModeler.UseCases.Deployments.Mapping;
+using AVAIntegrationModeler.UseCases.Deployments.Status;
+using AVAIntegrationModeler.Contracts.Deployments;
 
 namespace AVAIntegrationModeler.UseCases.Deployments.CompleteDevelopment;
 
@@ -37,6 +39,15 @@ public class CompleteDeploymentDevelopmentHandler(
     var resultDto = DeploymentMapper.MapToDTO(existing)!;
 
     await repository.SyncDataModelsAndSaveAsync(existing, [], [], cancellationToken);
+
+    // Ukončení vývoje = PR založeny, nasazení předáno architektovi.
+    var change = await DeploymentStatusWorkflow.ApplyAsync(
+      repository, existing, DeploymentStatus.WithArchitect, resultDto.LastDeploymentDateTime!.Value, "Modeler",
+      "Ukončení vývoje – předáno architektovi.", isAutomatic: true,
+      DeploymentStatusWorkflow.CompleteDevelopmentFrom, cancellationToken);
+    if (change is not null)
+      resultDto = resultDto with { Status = change.ToStatus, StatusChangedAtUtc = change.ChangedAtUtc };
+
     queryService.InvalidateCache(Datasource.Database);
 
     return Result<DeploymentDTO>.Success(resultDto);

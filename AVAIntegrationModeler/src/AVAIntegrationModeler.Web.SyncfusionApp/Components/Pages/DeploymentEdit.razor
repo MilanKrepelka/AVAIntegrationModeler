@@ -14,6 +14,11 @@
     <div class="container">
         <h2>@(IsEditMode ? Localization.SharedResources.Deployments_EditTitle : Localization.SharedResources.Deployments_NewTitle)</h2>
 
+        @if (IsEditMode)
+        {
+            <AVAIntegrationModeler.Web.SyncfusionApp.Components.Widgets.DeploymentStatusPanel @ref="_statusPanel" DeploymentCode="@deploymentCode" />
+        }
+
         <div class="row">
             <div class="col-12 col-md-6">
                 <SfTextBox CssClass="w-100"

@@ -46,6 +46,16 @@ public record DeploymentDTO
   public DateTime? LastDeploymentDateTime { get; init; }
 
   /// <summary>
+  /// Stav nasazení. Jen pro čtení – mění se přes PUT /Deployments/{code}/status, Create/Update ho ignorují.
+  /// </summary>
+  public Deployments.DeploymentStatus Status { get; init; }
+
+  /// <summary>
+  /// Okamžik poslední změny stavu (UTC). Jen pro čtení.
+  /// </summary>
+  public DateTime? StatusChangedAtUtc { get; init; }
+
+  /// <summary>
   /// Verdikt posledního zhodnocení nasazení (null = nasazení zatím nebylo zhodnoceno). Jen pro čtení – vyplňuje server.
   /// </summary>
   public DeploymentReviews.ReviewVerdict? LatestReviewVerdict { get; init; }

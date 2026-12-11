@@ -24,7 +24,9 @@ public static class DeploymentMapper
       Description = deployment.Description,
       DataModelIds = deployment.DataModels.Select(m => m.DataModelId).ToList(),
       LastSaveDateTime = deployment.LastSaveDateTime,
-      LastDeploymentDateTime = deployment.LastDeploymentDateTime
+      LastDeploymentDateTime = deployment.LastDeploymentDateTime,
+      Status = deployment.Status,
+      StatusChangedAtUtc = deployment.StatusChangedAtUtc
     };
   }
 

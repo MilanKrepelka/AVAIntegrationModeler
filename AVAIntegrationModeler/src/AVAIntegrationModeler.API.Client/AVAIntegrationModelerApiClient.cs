@@ -866,6 +866,30 @@ public class AVAIntegrationModelerApiClient : IAVAIntegrationModelerApiClient
   }
 
   /// <inheritdoc/>
+  public async Task<Result<DeploymentDTO>> ChangeDeploymentStatus(string deploymentCode, ChangeDeploymentStatusDTO change, CancellationToken cancellationToken)
+  {
+    if (change is null)
+      return Result<DeploymentDTO>.Invalid(new ValidationError(nameof(change), "Změna stavu nesmí být null."));
+    _logger.LogDebug($"{nameof(ChangeDeploymentStatus)} starting. deploymentCode={deploymentCode}, status={change.Status}");
+    var response = await _httpClient.PutAsJsonAsync(
+      $"deployments/{Uri.EscapeDataString(deploymentCode)}/status",
+      new { change.Status, change.Note, change.ChangedBy },
+      cancellationToken);
+    return await ReadReviewResultAsync<DeploymentDTO>(response, cancellationToken);
+  }
+
+  /// <inheritdoc/>
+  public async Task<List<DeploymentStatusChangeDTO>> GetDeploymentStatusHistory(string deploymentCode, CancellationToken cancellationToken)
+  {
+    _logger.LogDebug($"{nameof(GetDeploymentStatusHistory)} starting. deploymentCode={deploymentCode}");
+    var response = await _httpClient.GetAsync($"deployments/{Uri.EscapeDataString(deploymentCode)}/status-history", cancellationToken);
+    if (response.StatusCode == HttpStatusCode.NotFound)
+      return [];
+    response.EnsureSuccessStatusCode();
+    var json = await response.Content.ReadAsStringAsync(cancellationToken);
+    return JsonConvert.DeserializeObject<DeploymentStatusHistoryResponse>(json)?.Changes ?? [];
+  }
+  /// <inheritdoc/>
   public async Task<List<DeploymentReviewDTO>> GetDeploymentReviews(string deploymentCode, CancellationToken cancellationToken)
   {
     _logger.LogDebug($"{nameof(GetDeploymentReviews)} starting. deploymentCode={deploymentCode}");

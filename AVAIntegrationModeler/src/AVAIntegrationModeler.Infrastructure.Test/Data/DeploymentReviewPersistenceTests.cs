@@ -6,6 +6,9 @@ using AVAIntegrationModeler.Infrastructure.Data;
 using AVAIntegrationModeler.Infrastructure.Data.Queries;
 using AVAIntegrationModeler.UseCases.DeploymentReviews.Create;
 using AVAIntegrationModeler.UseCases.DeploymentReviews.UpdateFinding;
+using AVAIntegrationModeler.UseCases.Deployments.CompleteDevelopment;
+using AVAIntegrationModeler.UseCases.Deployments.Status;
+using AVAIntegrationModeler.Contracts.Deployments;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -164,6 +167,57 @@ public class DeploymentReviewPersistenceTests : IAsyncLifetime, IAsyncDisposable
 
     (await _db.DeploymentReviews.CountAsync(ct)).ShouldBe(0);
     (await _db.DeploymentReviewFindings.CountAsync(ct)).ShouldBe(0);
+  }
+
+  [Fact]
+  public async Task ZhodnoceniKOprave_UlozStavNasazeniAHistorii()
+  {
+    var ct = TestContext.Current.CancellationToken;
+    await using (var db = CreateContext())
+      await CreateHandler(db).Handle(new CreateDeploymentReviewCommand("DEP-REV", Review(Finding("A1"))), ct);
+
+    await using var check = CreateContext();
+    var deployment = await check.Deployments.SingleAsync(d => d.Id == _deployment.Id, ct);
+    deployment.Status.ShouldBe(DeploymentStatus.ChangesRequested);
+    deployment.StatusChangedAtUtc.ShouldNotBeNull();
+    var change = await check.DeploymentStatusChanges.SingleAsync(ct);
+    change.FromStatus.ShouldBe(DeploymentStatus.HandedOver);
+    change.ToStatus.ShouldBe(DeploymentStatus.ChangesRequested);
+    change.IsAutomatic.ShouldBeTrue();
+  }
+
+  [Fact]
+  public async Task UkonceniVyvojeARucniZmena_UlozStavyIHistorii()
+  {
+    var ct = TestContext.Current.CancellationToken;
+    await using (var db = CreateContext())
+    {
+      var complete = await new CompleteDeploymentDevelopmentHandler(new DeploymentRepository(db), new DeploymentsQueryService(db, _cache))
+        .Handle(new CompleteDeploymentDevelopmentCommand("DEP-REV"), ct);
+      complete.Value.Status.ShouldBe(DeploymentStatus.WithArchitect);
+    }
+
+    await using (var db = CreateContext())
+    {
+      var manual = await new ChangeDeploymentStatusHandler(new DeploymentRepository(db), new DeploymentsQueryService(db, _cache), TimeProvider.System)
+        .Handle(new ChangeDeploymentStatusCommand("DEP-REV", DeploymentStatus.Deployed, "nasazeno", "Modeler"), ct);
+      manual.IsSuccess.ShouldBeTrue();
+      manual.Value.Status.ShouldBe(DeploymentStatus.Deployed); // vrácené DTO nese nový stav
+    }
+
+    await using var check = CreateContext();
+    var deployment = await check.Deployments.SingleAsync(d => d.Id == _deployment.Id, ct);
+    deployment.Status.ShouldBe(DeploymentStatus.Deployed);
+    deployment.LastDeploymentDateTime.ShouldNotBeNull();
+
+    var history = await new GetDeploymentStatusHistoryHandler(new DeploymentRepository(check), new EfRepository<DeploymentStatusChange>(check))
+      .Handle(new GetDeploymentStatusHistoryQuery("DEP-REV"), ct);
+    history.Value.Select(h => h.ToStatus).ShouldBe(new[] { DeploymentStatus.Deployed, DeploymentStatus.WithArchitect });
+    history.Value[0].IsAutomatic.ShouldBeFalse();
+    history.Value[1].IsAutomatic.ShouldBeTrue();
+
+    var dto = await new DeploymentsQueryService(check, new MemoryCache(new MemoryCacheOptions())).GetDeployment("DEP-REV", ct);
+    dto.Status.ShouldBe(DeploymentStatus.Deployed);
   }
 
   [Fact]

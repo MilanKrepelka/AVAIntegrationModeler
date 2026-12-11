@@ -26,7 +26,9 @@ public static class DeploymentMapper
       LatestReviewVerdict = dto.LatestReviewVerdict,
       LatestReviewOpenFindings = dto.LatestReviewOpenFindings,
       LatestReviewRound = dto.LatestReviewRound,
-      LatestReviewAtUtc = dto.LatestReviewAtUtc
+      LatestReviewAtUtc = dto.LatestReviewAtUtc,
+      Status = dto.Status,
+      StatusChangedAtUtc = dto.StatusChangedAtUtc
     };
   }
 }

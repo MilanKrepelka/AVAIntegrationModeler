@@ -5,6 +5,8 @@ using AVAIntegrationModeler.Domain.DeploymentReviewAggregate;
 using AVAIntegrationModeler.Domain.DeploymentReviewAggregate.Specifications;
 using AVAIntegrationModeler.UseCases.DeploymentReviews.Mapping;
 using AVAIntegrationModeler.UseCases.Deployments;
+using AVAIntegrationModeler.UseCases.Deployments.Status;
+using AVAIntegrationModeler.Contracts.Deployments;
 
 namespace AVAIntegrationModeler.UseCases.DeploymentReviews.Create;
 
@@ -75,6 +77,14 @@ public class CreateDeploymentReviewHandler(
     }
 
     await reviewRepository.AddAsync(review, cancellationToken);
+
+    // Verdikt K opravě vrací nasazení analytikovi.
+    if (review.Verdict == ReviewVerdict.ChangesRequested)
+      await DeploymentStatusWorkflow.ApplyAsync(
+        deploymentRepository, deployment, DeploymentStatus.ChangesRequested, now, review.Author,
+        $"Zhodnocení kolo {review.Round}: K opravě ({review.OpenFindingsCount} otevřených nálezů).",
+        isAutomatic: true, DeploymentStatusWorkflow.ReviewChangesRequestedFrom, cancellationToken);
+
     deploymentsQueryService.InvalidateCache(Datasource.Database);
 
     return Result<DeploymentReviewDTO>.Success(DeploymentReviewMapper.MapToDTO(review)!);

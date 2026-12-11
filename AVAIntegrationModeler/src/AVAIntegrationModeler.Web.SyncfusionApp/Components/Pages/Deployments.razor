@@ -34,6 +34,20 @@
                 <GridColumn Field=@nameof(DeploymentListViewModel.Code) HeaderText="@Localization.SharedResources.Common_Code" Width="150" FilterSettings="@_containsFilter"></GridColumn>
                 <GridColumn Field=@nameof(DeploymentListViewModel.Name) HeaderText="@Localization.SharedResources.Common_Name" Width="300" FilterSettings="@_containsFilter"></GridColumn>
                 <GridColumn Field=@nameof(DeploymentListViewModel.DataModelCount) HeaderText="@Localization.SharedResources.Areas_DataModelsColumn" Width="150"></GridColumn>
+                <GridColumn Field=@nameof(DeploymentListViewModel.StatusText) HeaderText="Stav" Width="220" FilterSettings="@_containsFilter">
+                    <Template>
+                        @{
+                            var st = (context as DeploymentListViewModel)!;
+                            <span class="badge @ViewModels.DeploymentStatusDisplay.BadgeCss(st.Status)"
+                                  title="@(st.StatusChangedAtUtc is { } sat ? $"Změněno {sat.ToLocalTime():dd.MM.yyyy HH:mm}" : "")">@st.StatusText</span>
+                            @if (!string.IsNullOrEmpty(st.WaitingOn))
+                            {
+                                <div class="text-muted" style="font-size:.8rem">čeká na: @st.WaitingOn</div>
+                            }
+                        }
+                    </Template>
+                </GridColumn>
+                <GridColumn Field=@nameof(DeploymentListViewModel.WaitingOn) HeaderText="Čeká na" Width="1" Visible="false" AllowSearching="true" FilterSettings="@_containsFilter"></GridColumn>
                 <GridColumn Field=@nameof(DeploymentListViewModel.ReviewText) HeaderText="Zhodnocení" Width="230" FilterSettings="@_containsFilter">
                     <Template>
                         @{

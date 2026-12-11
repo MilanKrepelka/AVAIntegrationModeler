@@ -236,6 +236,8 @@ public partial class DeploymentEdit : ComponentBase, IDisposable
         _avaPlaceMessage = hasErrors
           ? $"Import dokončen s chybami. Verze: {v.VersionCode}, modely: {v.ModelsImported}, záznamy: {v.RecordGroupsImported}.\n{string.Join("\n", v.Errors)}"
           : $"Import do AVAPlace proběhl úspěšně. Verze: {v.VersionCode}, modely: {v.ModelsImported}, záznamy: {v.RecordGroupsImported}.";
+        // Úspěšný upload mění stav nasazení na serveru (Dokumentace ke schválení).
+        if (_statusPanel is not null) await _statusPanel.RefreshAsync();
       }
       else
       {
@@ -455,6 +457,8 @@ public partial class DeploymentEdit : ComponentBase, IDisposable
         _edit.LastDeploymentDateTime = result.Value.LastDeploymentDateTime;
         _edit.LastSaveDateTime = result.Value.LastSaveDateTime;
         _completeMessage = $"Vývoj nasazení {_edit.Code} byl ukončen.";
+        // Ukončení vývoje mění stav nasazení na serveru (U architekta).
+        if (_statusPanel is not null) await _statusPanel.RefreshAsync();
       }
       else
       {
@@ -482,14 +486,31 @@ public partial class DeploymentEdit : ComponentBase, IDisposable
 
   #endregion
 
+  /// <summary>Panel stavu nasazení – obnovuje se po akcích, které stav mění automaticky.</summary>
+  private Components.Widgets.DeploymentStatusPanel? _statusPanel;
+
+  /// <summary>
+  /// Po zapsání zhodnocení (z panelu zhodnocení se načte nové kolo) se může změnit i stav nasazení.
+  /// </summary>
+  private async Task RefreshStatusAsync()
+  {
+    if (_statusPanel is not null)
+      await _statusPanel.RefreshAsync();
+  }
+
   /// <summary>Poslední kolo zhodnocení nasazení (null = nezhodnoceno) – zobrazuje se v průvodci vývojem.</summary>
   private Contracts.DeploymentReviews.DeploymentReviewDTO? _latestReview;
 
   /// <summary>
   /// Převezme poslední kolo zhodnocení z panelu zhodnocení.
   /// </summary>
-  private void OnLatestReviewChanged(Contracts.DeploymentReviews.DeploymentReviewDTO? review)
-    => _latestReview = review;
+  private async Task OnLatestReviewChanged(Contracts.DeploymentReviews.DeploymentReviewDTO? review)
+  {
+    var changed = _latestReview?.Id != review?.Id;
+    _latestReview = review;
+    // Nové kolo se verdiktem K opravě mění stav nasazení na serveru.
+    if (changed) await RefreshStatusAsync();
+  }
   /// <summary>
   /// Přejde na editaci datového modelu; tlačítko Zpět na editaci vrátí uživatele na toto nasazení.
   /// </summary>

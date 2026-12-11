@@ -51,6 +51,7 @@ public class AppDbContext : DbContext
 
   public DbSet<Deployment> Deployments => Set<Deployment>();
   public DbSet<DeploymentDataModel> DeploymentDataModels => Set<DeploymentDataModel>();
+  public DbSet<DeploymentStatusChange> DeploymentStatusChanges => Set<DeploymentStatusChange>();
   public DbSet<DeploymentReview> DeploymentReviews => Set<DeploymentReview>();
   public DbSet<DeploymentReviewFinding> DeploymentReviewFindings => Set<DeploymentReviewFinding>();
 

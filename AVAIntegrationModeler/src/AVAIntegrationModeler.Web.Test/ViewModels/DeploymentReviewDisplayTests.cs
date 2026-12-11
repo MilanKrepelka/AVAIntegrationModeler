@@ -56,6 +56,36 @@ public class DeploymentReviewDisplayTests
     vm.ReviewText.ShouldBe("K opravě · 2 otevřené (kolo 1)");
   }
 
+  [Theory]
+  [InlineData(AVAIntegrationModeler.Contracts.Deployments.DeploymentStatus.HandedOver, "Předáno ke kontrole – čeká na: programátor")]
+  [InlineData(AVAIntegrationModeler.Contracts.Deployments.DeploymentStatus.ChangesRequested, "K opravě – čeká na: analytik")]
+  [InlineData(AVAIntegrationModeler.Contracts.Deployments.DeploymentStatus.WithArchitect, "U architekta – čeká na: architekt")]
+  [InlineData(AVAIntegrationModeler.Contracts.Deployments.DeploymentStatus.Deployed, "Nasazeno")]
+  public void StatusWithRoleText_VratiStavARoli(AVAIntegrationModeler.Contracts.Deployments.DeploymentStatus status, string expected)
+    => DeploymentStatusDisplay.StatusWithRoleText(status).ShouldBe(expected);
+
+  [Fact]
+  public void StatusDisplay_PokryvaVsechnyStavyVPoradi()
+  {
+    DeploymentStatusDisplay.Ordered.ShouldBe(Enum.GetValues<AVAIntegrationModeler.Contracts.Deployments.DeploymentStatus>(), ignoreOrder: true);
+    foreach (var s in Enum.GetValues<AVAIntegrationModeler.Contracts.Deployments.DeploymentStatus>())
+      DeploymentStatusDisplay.StatusText(s).ShouldNotBe(s.ToString());
+  }
+
+  [Fact]
+  public void DeploymentMapper_PrevezmeStav()
+  {
+    var vm = DeploymentMapper.MapToDeploymentListViewModel(new DeploymentDTO
+    {
+      Id = Guid.NewGuid(),
+      Code = "DEP",
+      Status = AVAIntegrationModeler.Contracts.Deployments.DeploymentStatus.DocumentationReview
+    })!;
+
+    vm.StatusText.ShouldBe("Dokumentace ke schválení");
+    vm.WaitingOn.ShouldBe("analytik");
+  }
+
   private static readonly List<DeploymentReviewFindingDTO> Findings =
   [
     new() { Id = Guid.NewGuid(), RuleCode = "E1", Severity = ReviewFindingSeverity.Error, Status = ReviewFindingStatus.Open, Message = "a" },

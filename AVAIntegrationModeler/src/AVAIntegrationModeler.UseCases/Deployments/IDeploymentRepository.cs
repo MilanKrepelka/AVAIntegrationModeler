@@ -22,4 +22,12 @@ public interface IDeploymentRepository : IRepository<Deployment>
     IList<DeploymentDataModel> toDelete,
     IList<DeploymentDataModel> toAdd,
     CancellationToken ct = default);
+
+  /// <summary>
+  /// Uloží nový stav nasazení a záznam do historie stavů v jedné transakci.
+  /// </summary>
+  /// <param name="deployment">Nasazení s již změněným stavem.</param>
+  /// <param name="change">Záznam o změně stavu.</param>
+  /// <param name="ct">Token zrušení.</param>
+  Task ChangeStatusAndSaveAsync(Deployment deployment, DeploymentStatusChange change, CancellationToken ct = default);
 }
