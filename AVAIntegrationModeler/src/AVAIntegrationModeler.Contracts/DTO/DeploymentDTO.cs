@@ -44,4 +44,24 @@ public record DeploymentDTO
   /// Datum a čas posledního nasazení do AVAPlace (UTC).
   /// </summary>
   public DateTime? LastDeploymentDateTime { get; init; }
+
+  /// <summary>
+  /// Verdikt posledního zhodnocení nasazení (null = nasazení zatím nebylo zhodnoceno). Jen pro čtení – vyplňuje server.
+  /// </summary>
+  public DeploymentReviews.ReviewVerdict? LatestReviewVerdict { get; init; }
+
+  /// <summary>
+  /// Číslo kola posledního zhodnocení (null = bez zhodnocení). Jen pro čtení – vyplňuje server.
+  /// </summary>
+  public int? LatestReviewRound { get; init; }
+
+  /// <summary>
+  /// Okamžik posledního zhodnocení v UTC (null = bez zhodnocení). Jen pro čtení – vyplňuje server.
+  /// </summary>
+  public DateTime? LatestReviewAtUtc { get; init; }
+
+  /// <summary>
+  /// Počet otevřených nálezů posledního zhodnocení (null = bez zhodnocení). Jen pro čtení – vyplňuje server.
+  /// </summary>
+  public int? LatestReviewOpenFindings { get; init; }
 }

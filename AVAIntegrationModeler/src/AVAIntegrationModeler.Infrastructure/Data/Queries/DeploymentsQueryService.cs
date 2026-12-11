@@ -1,5 +1,6 @@
 using AVAIntegrationModeler.Contracts;
 using AVAIntegrationModeler.Contracts.DTO;
+using AVAIntegrationModeler.Contracts.DeploymentReviews;
 using AVAIntegrationModeler.Domain.DeploymentAggregate;
 using AVAIntegrationModeler.UseCases.Deployments;
 using AVAIntegrationModeler.UseCases.Deployments.Mapping;
@@ -30,7 +31,8 @@ public class DeploymentsQueryService(
         var deployments = await databaseContext.Deployments
           .Include(d => d.DataModels)
           .ToListAsync();
-        return deployments.Select(d => DeploymentMapper.MapToDTO(d)!).ToList();
+        var latest = await LoadLatestReviewsAsync(null, CancellationToken.None);
+        return deployments.Select(d => WithLatestReview(DeploymentMapper.MapToDTO(d)!, latest)).ToList();
       });
 
     return result!;
@@ -44,7 +46,8 @@ public class DeploymentsQueryService(
       .FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
     if (deployment is null)
       throw new NotFoundException(id.ToString(), nameof(Deployment));
-    return DeploymentMapper.MapToDTO(deployment)!;
+    var latest = await LoadLatestReviewsAsync(deployment.Id, cancellationToken);
+    return WithLatestReview(DeploymentMapper.MapToDTO(deployment)!, latest);
   }
 
   /// <inheritdoc />
@@ -55,7 +58,8 @@ public class DeploymentsQueryService(
       .FirstOrDefaultAsync(d => d.Code == code, cancellationToken);
     if (deployment is null)
       throw new NotFoundException(code, nameof(Deployment));
-    return DeploymentMapper.MapToDTO(deployment)!;
+    var latest = await LoadLatestReviewsAsync(deployment.Id, cancellationToken);
+    return WithLatestReview(DeploymentMapper.MapToDTO(deployment)!, latest);
   }
 
   /// <inheritdoc />
@@ -72,4 +76,49 @@ public class DeploymentsQueryService(
   /// <inheritdoc />
   public void InvalidateCache(Datasource datasource)
     => memoryCache.Remove(CacheKey);
+
+  /// <summary>
+  /// Souhrn posledního kola zhodnocení nasazení.
+  /// </summary>
+  private sealed record LatestReviewInfo(int Round, ReviewVerdict Verdict, DateTime CreatedAtUtc, int OpenFindings);
+
+  /// <summary>
+  /// Načte souhrn posledního kola zhodnocení pro všechna nasazení (nebo jen pro jedno).
+  /// </summary>
+  private async Task<Dictionary<Guid, LatestReviewInfo>> LoadLatestReviewsAsync(Guid? deploymentId, CancellationToken cancellationToken)
+  {
+    var query = databaseContext.DeploymentReviews.AsNoTracking();
+    if (deploymentId.HasValue)
+      query = query.Where(r => r.DeploymentId == deploymentId.Value);
+
+    var rows = await query
+      .Select(r => new
+      {
+        r.DeploymentId,
+        r.Round,
+        r.Verdict,
+        r.CreatedAtUtc,
+        OpenFindings = r.Findings.Count(f => f.Status == ReviewFindingStatus.Open)
+      })
+      .ToListAsync(cancellationToken);
+
+    return rows
+      .GroupBy(r => r.DeploymentId)
+      .Select(g => g.OrderByDescending(r => r.Round).First())
+      .ToDictionary(r => r.DeploymentId, r => new LatestReviewInfo(r.Round, r.Verdict, r.CreatedAtUtc, r.OpenFindings));
+  }
+
+  /// <summary>
+  /// Doplní do DTO nasazení souhrn posledního zhodnocení.
+  /// </summary>
+  private static DeploymentDTO WithLatestReview(DeploymentDTO dto, Dictionary<Guid, LatestReviewInfo> latest)
+    => latest.TryGetValue(dto.Id, out var info)
+      ? dto with
+      {
+        LatestReviewRound = info.Round,
+        LatestReviewVerdict = info.Verdict,
+        LatestReviewAtUtc = info.CreatedAtUtc,
+        LatestReviewOpenFindings = info.OpenFindings
+      }
+      : dto;
 }

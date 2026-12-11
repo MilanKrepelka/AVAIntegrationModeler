@@ -74,6 +74,19 @@ Balíčky `ASOL.*` pocházejí z privátního Azure Artifacts feedu nakonfigurov
 - **IntegrationsMap / IntegrationMapItem** — mapování integračních scénářů na oblasti
 - **Area** — organizační seskupení. Lze smazat (`DELETE /Areas/{Datasource}/{AreaCode}`) — `DataModel.AreaId` a `IntegrationsMap.AreaId` jsou nullable FK s `OnDelete(DeleteBehavior.SetNull)`, takže smazání oblasti odkazy vynuluje (nesmaže odkazující entity). `DeleteAreaHandler` po smazání invaliduje cache jak `IAreasQueryService`, tak `IDataModelQueryService` (jinak by DataModel cache držela zastaralé `AreaId`).
 
+### Zhodnocení nasazení (DeploymentReview)
+
+Agregát `DeploymentReview` (`Domain/DeploymentReviewAggregate`) je výsledek jednoho **kola** kontroly nasazení podle kontrolního seznamu VDM (`C:\AIDevelopement\VyvojVDM\KONTROLNI_SEZNAM_VDM.md`). Zapisuje ho programátor (Claude) po kontrole exportu, analytik v UI nálezy označuje.
+
+- Kolo: `Round` (1, 2, … – přiděluje server, unikátní index `DeploymentId + Round`), `Verdict` (`Approved` / `ChangesRequested`), `Author`, `Summary`, `CreatedAtUtc`. Smazání nasazení smaže kaskádou i zhodnocení.
+- Nález (`DeploymentReviewFinding`): `RuleCode` (např. `D2a`), `Severity` (`Error`/`Warning`/`Process`/`Info`), `ModelCode`/`ModelId`, `FieldName`, `Message`, `Suggestion`, `Status` (`Open`/`Resolved`/`Dismissed`), `ResolutionNote`.
+- Párování nálezů mezi koly: `MatchKey` = pravidlo + model + pole (bez ohledu na velikost písmen). Při založení nového kola (`CreateDeploymentReviewHandler`) se **zamítnuté** nálezy předchozího kola převezmou jako zamítnuté a **otevřené** nálezy předchozího kola, které v novém kole chybí, se automaticky vyřeší.
+- Enumy se v DB ukládají jako text. `DeploymentDTO` nese jen pro čtení souhrn posledního kola (`LatestReviewVerdict`, `LatestReviewRound`, `LatestReviewAtUtc`, `LatestReviewOpenFindings`) – doplňuje ho `DeploymentsQueryService`; změny zhodnocení proto invalidují cache nasazení.
+- API (vše `AllowAnonymous`): `POST /Deployments/{code}/reviews` (tělo `{ "review": { … } }`), `GET /Deployments/{code}/reviews`, `GET /Deployments/{code}/reviews/latest` (404 bez zhodnocení), `PUT /Deployments/{code}/reviews/{reviewId}/findings/{findingId}` (tělo `{ "status", "resolutionNote" }`).
+- UI: sloupec „Zhodnocení“ v přehledu `/deployments`, widget `DeploymentReviewPanel` na `DeploymentEdit` (výběr kola, filtry, Vyřešeno / Zamítnout / Znovu otevřít) a verdikt v kroku 2 průvodce vývojem.
+
+**Pozor na testy s databází:** `AppDbContext(options, dispatcher)` nevolá `base(options)`, takže předané options ignoruje a `OnConfiguring` vždy otevře soubor `app.db` v pracovní složce (i u `UseInMemoryDatabase`). Izolovaný test proto potřebuje odvozený kontext s přepsaným `OnConfiguring` (vzor `DeploymentReviewPersistenceTests`).
+
 ### Enum Datasource
 
 Všechny query služby a handlery přijímají parametr `Datasource` (`Database` nebo `AVAPlace`). Ten určuje, zda se data čtou z lokální SQLite databáze nebo z externí ASOL DataService přes `AVAPlace`. Multi-tenant HTTP volání zajišťuje `IntegrationDataProvider` v projektu `AVAPlace`.

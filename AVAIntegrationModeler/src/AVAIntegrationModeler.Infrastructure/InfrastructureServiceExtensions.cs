@@ -1,4 +1,5 @@
-﻿using AVAIntegrationModeler.Domain;
+﻿using Microsoft.Extensions.DependencyInjection.Extensions;
+using AVAIntegrationModeler.Domain;
 using AVAIntegrationModeler.Domain.Interfaces;
 using AVAIntegrationModeler.Domain.Services;
 using AVAIntegrationModeler.Infrastructure.Data;
@@ -23,6 +24,7 @@ public static class InfrastructureServiceExtensions
     this IServiceCollection services,
     ILogger logger)
   {
+    services.TryAddSingleton(TimeProvider.System);
     services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>))
             .AddScoped(typeof(IReadRepository<>), typeof(EfRepository<>))
             .AddScoped<IDataModelRepository, DataModelRepository>()

@@ -482,6 +482,14 @@ public partial class DeploymentEdit : ComponentBase, IDisposable
 
   #endregion
 
+  /// <summary>Poslední kolo zhodnocení nasazení (null = nezhodnoceno) – zobrazuje se v průvodci vývojem.</summary>
+  private Contracts.DeploymentReviews.DeploymentReviewDTO? _latestReview;
+
+  /// <summary>
+  /// Převezme poslední kolo zhodnocení z panelu zhodnocení.
+  /// </summary>
+  private void OnLatestReviewChanged(Contracts.DeploymentReviews.DeploymentReviewDTO? review)
+    => _latestReview = review;
   /// <summary>
   /// Přejde na editaci datového modelu; tlačítko Zpět na editaci vrátí uživatele na toto nasazení.
   /// </summary>

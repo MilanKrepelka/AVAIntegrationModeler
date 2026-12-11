@@ -278,6 +278,13 @@
             </div>
         }
 
+        @if (IsEditMode)
+        {
+            <AVAIntegrationModeler.Web.SyncfusionApp.Components.Widgets.DeploymentReviewPanel
+                DeploymentCode="@deploymentCode"
+                OnEditModel="NavigateToModelEdit"
+                OnLatestChanged="OnLatestReviewChanged" />
+        }
         @if (IsEditMode && !_wizardActive)
         {
             <div style="margin-top:24px">
@@ -346,6 +353,18 @@
                                     <span class="text-muted">Detail je v přehledu změn výše na stránce.</span>
                                 </div>
                             }
+                            <div style="margin-top:8px; font-size:.875rem">
+                                <strong>Zhodnocení nasazení:</strong>
+                                @if (_latestReview is { } lr)
+                                {
+                                    <span class="badge @AVAIntegrationModeler.Web.SyncfusionApp.ViewModels.DeploymentReviewDisplay.VerdictBadgeCss(lr.Verdict)">@AVAIntegrationModeler.Web.SyncfusionApp.ViewModels.DeploymentReviewDisplay.VerdictText(lr.Verdict)</span>
+                                    <span class="text-muted">kolo @lr.Round, otevřené nálezy: @lr.Findings.Count(f => f.Status == AVAIntegrationModeler.Contracts.DeploymentReviews.ReviewFindingStatus.Open). Detail je v sekci Zhodnocení nasazení výše.</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">zatím nezhodnoceno</span>
+                                }
+                            </div>
                             break;
                         case 2:
                             <div class="d-flex gap-2 flex-wrap">

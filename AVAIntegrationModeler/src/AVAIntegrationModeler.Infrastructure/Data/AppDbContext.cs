@@ -4,6 +4,7 @@ using AVAIntegrationModeler.Domain.AreaAggregate;
 using AVAIntegrationModeler.Domain.ContributorAggregate;
 using AVAIntegrationModeler.Domain.DataModelAggregate;
 using AVAIntegrationModeler.Domain.DeploymentAggregate;
+using AVAIntegrationModeler.Domain.DeploymentReviewAggregate;
 using AVAIntegrationModeler.Domain.FeatureAggregate;
 using AVAIntegrationModeler.Domain.IntegrationMapAggregate;
 using AVAIntegrationModeler.Domain.MapLayoutAggregate;
@@ -50,6 +51,8 @@ public class AppDbContext : DbContext
 
   public DbSet<Deployment> Deployments => Set<Deployment>();
   public DbSet<DeploymentDataModel> DeploymentDataModels => Set<DeploymentDataModel>();
+  public DbSet<DeploymentReview> DeploymentReviews => Set<DeploymentReview>();
+  public DbSet<DeploymentReviewFinding> DeploymentReviewFindings => Set<DeploymentReviewFinding>();
 
   protected override void OnModelCreating(ModelBuilder modelBuilder)
   {

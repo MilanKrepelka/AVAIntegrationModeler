@@ -1,0 +1,164 @@
+@using AVAIntegrationModeler.Contracts.DeploymentReviews
+@using AVAIntegrationModeler.Web.SyncfusionApp.ViewModels
+@using Syncfusion.Blazor.Buttons
+
+<div class="row deployment-review" style="margin-top:24px">
+    <div class="col-12">
+        <div class="d-flex align-items-center gap-2 flex-wrap" style="margin-bottom:8px">
+            <h5 style="margin:0">Zhodnocení nasazení</h5>
+            @if (_reviews.Count > 1)
+            {
+                <select class="form-select form-select-sm" style="width:auto" value="@_selectedReviewId" @onchange="OnRoundChanged" title="Kolo zhodnocení">
+                    @foreach (var r in _reviews)
+                    {
+                        <option value="@r.Id">Kolo @r.Round – @r.CreatedAtUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</option>
+                    }
+                </select>
+            }
+            <SfButton CssClass="e-outline e-small" Type="Button" OnClick="LoadAsync" Disabled="@_loading" style="margin-left:auto">Obnovit</SfButton>
+        </div>
+
+        @if (_loading)
+        {
+            <div class="text-muted" style="font-size:.875rem">Načítám…</div>
+        }
+        else if (_error is not null)
+        {
+            <div class="alert alert-danger" style="padding:.4rem .8rem; font-size:.875rem">@_error</div>
+        }
+        else if (SelectedReview is null)
+        {
+            <div class="text-muted" style="font-size:.875rem">Nasazení zatím nebylo zhodnoceno. Zhodnocení zapisuje programátor po kontrole exportu podle kontrolního seznamu VDM.</div>
+        }
+        else
+        {
+            var review = SelectedReview;
+            <div class="d-flex align-items-center gap-3 flex-wrap" style="font-size:.875rem; margin-bottom:8px">
+                <span class="badge @DeploymentReviewDisplay.VerdictBadgeCss(review.Verdict)" style="font-size:.9rem">@DeploymentReviewDisplay.VerdictText(review.Verdict)</span>
+                <span>Kolo @review.Round</span>
+                <span class="text-muted">@review.CreatedAtUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · @review.Author</span>
+                @if (!IsLatest)
+                {
+                    <span class="badge bg-light text-dark">starší kolo</span>
+                }
+                @foreach (var group in review.Findings.Where(f => f.Status == ReviewFindingStatus.Open).GroupBy(f => f.Severity).OrderBy(g => g.Key))
+                {
+                    <span class="badge @DeploymentReviewDisplay.SeverityBadgeCss(group.Key)">@DeploymentReviewDisplay.SeverityText(group.Key): @group.Count()</span>
+                }
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(review.Summary))
+            {
+                <div class="border rounded" style="padding:.5rem .8rem; margin-bottom:8px; font-size:.875rem; white-space:pre-line; background:#f8f9fa">@review.Summary</div>
+            }
+
+            @if (review.Findings.Count > 0)
+            {
+                <div class="d-flex gap-3 flex-wrap align-items-center" style="font-size:.875rem; margin-bottom:6px">
+                    <label class="d-flex align-items-center gap-1">
+                        Stav:
+                        <select class="form-select form-select-sm" style="width:auto" @bind="_statusFilter">
+                            <option value="open">Otevřené</option>
+                            <option value="all">Všechny</option>
+                            <option value="Resolved">Vyřešené</option>
+                            <option value="Dismissed">Zamítnuté</option>
+                        </select>
+                    </label>
+                    <label class="d-flex align-items-center gap-1">
+                        Závažnost:
+                        <select class="form-select form-select-sm" style="width:auto" @bind="_severityFilter">
+                            <option value="all">Všechny</option>
+                            @foreach (var severity in Enum.GetValues<ReviewFindingSeverity>())
+                            {
+                                <option value="@severity">@DeploymentReviewDisplay.SeverityText(severity)</option>
+                            }
+                        </select>
+                    </label>
+                    <span class="text-muted">Zobrazeno @FilteredFindings.Count() z @review.Findings.Count</span>
+                </div>
+
+                @if (_actionMessage is not null)
+                {
+                    <div class="alert @(_actionSuccess ? "alert-success" : "alert-danger")" style="padding:.4rem .8rem; font-size:.875rem">@_actionMessage</div>
+                }
+
+                <table class="table table-sm table-hover" style="font-size:.875rem">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Závažnost</th>
+                            <th>Pravidlo</th>
+                            <th>Model / pole</th>
+                            <th>Problém a návrh opravy</th>
+                            <th>Stav</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var finding in FilteredFindings)
+                        {
+                            var f = finding;
+                            <tr>
+                                <td><span class="badge @DeploymentReviewDisplay.SeverityBadgeCss(f.Severity)">@DeploymentReviewDisplay.SeverityText(f.Severity)</span></td>
+                                <td><code>@f.RuleCode</code></td>
+                                <td style="white-space:nowrap">
+                                    @if (f.ModelId is { } modelId)
+                                    {
+                                        <a href="" @onclick="() => OnEditModel.InvokeAsync(modelId)" @onclick:preventDefault title="Editovat datový model">@(f.ModelCode ?? modelId.ToString())</a>
+                                    }
+                                    else
+                                    {
+                                        @(f.ModelCode ?? "—")
+                                    }
+                                    @if (f.FieldName is not null)
+                                    {
+                                        <div class="text-muted">@f.FieldName</div>
+                                    }
+                                </td>
+                                <td>
+                                    <div>@f.Message</div>
+                                    @if (f.Suggestion is not null)
+                                    {
+                                        <div class="text-success">→ @f.Suggestion</div>
+                                    }
+                                    @if (f.ResolutionNote is not null)
+                                    {
+                                        <div class="text-muted fst-italic">@f.ResolutionNote</div>
+                                    }
+                                    @if (_editingFindingId == f.Id)
+                                    {
+                                        <div class="d-flex gap-2 align-items-center" style="margin-top:6px">
+                                            <input class="form-control form-control-sm" placeholder="Poznámka (volitelná)" @bind="_editingNote" @bind:event="oninput" />
+                                            <SfButton CssClass="e-small e-primary" Type="Button" Disabled="@_saving" OnClick="ConfirmStatusChangeAsync">
+                                                @(_editingStatus == ReviewFindingStatus.Dismissed ? "Zamítnout" : "Vyřešit")
+                                            </SfButton>
+                                            <SfButton CssClass="e-small e-outline" Type="Button" OnClick="CancelStatusChange">Zrušit</SfButton>
+                                        </div>
+                                    }
+                                </td>
+                                <td><span class="badge @DeploymentReviewDisplay.StatusBadgeCss(f.Status)">@DeploymentReviewDisplay.StatusText(f.Status)</span></td>
+                                <td style="white-space:nowrap">
+                                    @if (f.Status == ReviewFindingStatus.Open)
+                                    {
+                                        <SfButton CssClass="e-small e-outline e-success" Type="Button" Disabled="@_saving" title="Označit jako vyřešený"
+                                                  OnClick="@(() => BeginStatusChange(f, ReviewFindingStatus.Resolved))">Vyřešeno</SfButton>
+                                        <SfButton CssClass="e-small e-outline" Type="Button" Disabled="@_saving" title="Zamítnout – jde o záměr, v dalších kolech se nebude hlásit"
+                                                  OnClick="@(() => BeginStatusChange(f, ReviewFindingStatus.Dismissed))">Zamítnout</SfButton>
+                                    }
+                                    else
+                                    {
+                                        <SfButton CssClass="e-small e-outline" Type="Button" Disabled="@_saving" title="Vrátit nález do stavu Otevřený"
+                                                  OnClick="@(() => ChangeStatusAsync(f.Id, ReviewFindingStatus.Open, null))">Znovu otevřít</SfButton>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            else
+            {
+                <div class="text-success" style="font-size:.875rem">Zhodnocení neobsahuje žádné nálezy.</div>
+            }
+        }
+    </div>
+</div>
